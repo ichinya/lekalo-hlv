@@ -1,0 +1,17 @@
+[package]
+name = "lekalo-hlv-run"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89.0"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/ichinya/lekalo-hlv"
+description = "Bind explicit native runner results to HLV evidence snapshots"
+publish = false
+
+[dependencies]
+clap = { version = "4.6", features = ["derive"] }
+jiff = { version = "0.2", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde-saphyr = { version = "3.2", default-features = false, features = ["deserialize"] }
+tempfile = "3.27"

@@ -10,7 +10,7 @@ Bridge между [Lekalo](https://github.com/ichinya/lekalo) и [HLV](https://g
 
 `src/lib.rs` владеет HLV-политикой однозначного сопоставления test/gate с внешней ревизией. Отсутствие, несколько соответствий и устаревшая ревизия возвращаются отдельно. Общий граф, проверка trace manifest и коды диагностики принадлежат ядру.
 
-Проверка: `cargo test --locked`. Это перенос уже существующей HLV-политики. Сопоставление доступно через внешний процесс и выбирается в конфиге. Исполнение самого HLV-трейсера остаётся отдельной задачей #1.
+Проверить сервис и команду запуска можно через `cargo test --workspace --locked` на Rust 1.89 или новее. Тесты с настоящим HLV запускаются отдельно.
 
 GitHub Actions запускает [проверки пакета](.github/workflows/ci.yml) для pull request и изменений в `main`.
 
@@ -26,9 +26,18 @@ cargo install --locked --path . --root /your/tools
 
 ### Исполнение с HLV evidence v1
 
-`pipx install ./runner` устанавливает команду `lekalo-hlv-run`. Требуется
-`hlv` с командами `evidence snapshot` и `check --strict --structural-only`.
-В HLV `project.yaml` настройте `execution_evidence` и области входов.
+Команда `lekalo-hlv-run` собирается отдельно от сервиса `lekalo-hlv`.
+Для установки выполните в корне репозитория
+
+```sh
+cargo install --locked --path runner
+```
+
+Если раньше команда устанавливалась через pipx, после перехода проверьте,
+что в PATH первой идёт версия из Cargo. Требуется `hlv` с командами
+`evidence snapshot` и `check --strict --structural-only`. Путь к исполняемому
+файлу можно передать через `--hlv`.
+В `project.yaml` или `.hlv/project.yaml` настройте `execution_evidence` и области входов.
 В проверенном файле плана каждому binding ID соответствует массив аргументов
 реального теста, например `{"api-contract": ["lekalo", "validate", "--strict"]}`.
 Значение `null` явно пропускает проверку.
@@ -43,3 +52,22 @@ lekalo-hlv-run --root . --plan ci/hlv-runners.json --revision "$GIT_COMMIT" --ru
 `incomplete`, ненулевой код теста даёт `failed`. После публикации команда
 выполняет полный `hlv check --strict --json` с настроенными gates и сверяет
 run ID и редакцию. Простое подключение `services.trace` выполняет только mapping.
+
+Запускайте только проверенные планы. Команды получают права пользователя
+и выполняются в корне проекта. Оболочка автоматически не вызывается.
+Если программа недоступна, проверка получает статус `incomplete`.
+
+| Код возврата | Результат |
+|---|---|
+| 0 | Все проверки прошли, HLV подтвердил результаты для этого запуска и ревизии |
+| 1 | Результат хотя бы одной проверки не подтверждён |
+| 2 | Ошибка аргументов, плана, структурной проверки, доступа к файлам или протокола HLV |
+
+Для интеграционного теста на Linux задайте `HLV_BIN` и `HLV_FIXTURE`
+абсолютными путями к HLV 1.1.0 и его каталогу
+`tests/fixtures/execution-evidence-project`. Точная ревизия проекта и SHA-256
+бинарника указаны в [CI](.github/workflows/ci.yml).
+
+```sh
+cargo test --locked -p lekalo-hlv-run --test execution -- --ignored
+```

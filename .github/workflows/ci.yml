@@ -22,7 +22,7 @@ jobs:
         with:
           shared-key: ci-test
           cache-on-failure: false
-      - run: cargo test --locked
+      - run: cargo test --workspace --locked
   execution:
     runs-on: ubuntu-latest
     steps:
@@ -34,12 +34,13 @@ jobs:
           path: .ci/hlv
           sparse-checkout: tests/fixtures/execution-evidence-project
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: dtolnay/rust-toolchain@master
         with:
-          python-version: '3.12'
-          cache: 'pip'
-          cache-dependency-path: runner/pyproject.toml
-      - run: python -m pip install ./runner
+          toolchain: 1.89.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-test
+          cache-on-failure: false
       - name: Run execution evidence tests against HLV 1.1.0
         env:
           HLV_FIXTURE: ${{ github.workspace }}/.ci/hlv/tests/fixtures/execution-evidence-project
@@ -50,4 +51,4 @@ jobs:
           tar -xzf "$RUNNER_TEMP/hlv.tgz" -C "$RUNNER_TEMP" hlv
           export HLV_BIN="$RUNNER_TEMP/hlv"
           test -d "$HLV_FIXTURE"
-          python -m unittest discover -s runner/tests -v
+          cargo test --locked -p lekalo-hlv-run --test execution -- --ignored
