@@ -40,7 +40,9 @@ cargo install --locked --path runner
 В `project.yaml` или `.hlv/project.yaml` настройте `execution_evidence` и области входов.
 В проверенном файле плана каждому binding ID соответствует массив аргументов
 реального теста, например `{"api-contract": ["lekalo", "validate", "--strict"]}`.
-Значение `null` явно пропускает проверку.
+Значение `null` явно пропускает проверку. Каждый идентификатор должен
+встречаться в плане один раз. При повторе запуск завершается с кодом 2
+до вызова HLV и тестовых команд.
 
 ```sh
 lekalo-hlv-run --root . --plan ci/hlv-runners.json --revision "$GIT_COMMIT" --run-id "$CI_RUN_ID"
