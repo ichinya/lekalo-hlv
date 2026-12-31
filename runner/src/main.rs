@@ -5,6 +5,7 @@ mod tests;
 
 use clap::Parser;
 use evidence::{project_path, Manifest, Outcome, Run};
+use serde::de::{Deserializer, MapAccess, Visitor};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -89,9 +90,33 @@ fn parse_snapshots(code: i32, doc: Value) -> Result<Snapshots> {
     Ok(result)
 }
 
+// Decode the map directly so duplicate IDs cannot replace earlier commands.
+struct PlanVisitor;
+
+impl<'de> Visitor<'de> for PlanVisitor {
+    type Value = Plan;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a runner plan with unique binding IDs")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> std::result::Result<Plan, A::Error> {
+        let mut plan = Plan::new();
+        while let Some((id, command)) = map.next_entry()? {
+            if plan.insert(id, command).is_some() {
+                return Err(serde::de::Error::custom("duplicate runner binding ID"));
+            }
+        }
+        Ok(plan)
+    }
+}
+
 fn read_plan(path: &Path) -> Result<Plan> {
     let invalid = "each binding needs a direct command array or null for skipped";
-    let plan: Plan = serde_json::from_slice(&fs::read(path)?).map_err(|_| invalid)?;
+    let bytes = fs::read(path)?;
+    let mut decoder = serde_json::Deserializer::from_slice(&bytes);
+    let plan = decoder.deserialize_map(PlanVisitor)?;
+    decoder.end()?;
     for argv in plan.values().flatten() {
         if argv.is_empty() || argv.iter().any(|arg| arg.is_empty() || arg.contains('\0')) {
             return Err(invalid.into());

@@ -135,3 +135,18 @@ fn publishing_rechecks_the_output_directory_after_the_runner() {
         .is_err());
     assert!(!root.join("elsewhere/manifest.yaml").exists());
 }
+
+#[test]
+fn plans_reject_duplicate_binding_ids_before_execution() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("plan.json");
+    for invalid in [
+        r#"{"demo":["false"],"demo":["true"]}"#,
+        r#"{"demo":null,"d\u0065mo":["true"]}"#,
+        r#"{"demo":["true"],"demo":null}"#,
+        r#"{"demo":null} {}"#,
+    ] {
+        fs::write(&file, invalid).unwrap();
+        assert!(read_plan(&file).is_err(), "{invalid}");
+    }
+}
